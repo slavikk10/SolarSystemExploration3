@@ -158,53 +158,6 @@ struct Image {
     glm::ivec2 Size;
 };
 
-void RenderCenteredImage(Shader& s, Image image, float x, float y, float scale, glm::uvec2 screenRes)
-{
-    unsigned int imageVBO, imageVAO;
-    glGenBuffers(1, &imageVBO);
-    glGenVertexArrays(1, &imageVAO);
-    glBindVertexArray(imageVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, imageVBO);
-    glBufferData(GL_ARRAY_BUFFER, 6 * 4 * sizeof(float), NULL, GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
-    glBindVertexArray(0);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-    s.use();
-    glBindVertexArray(imageVAO);
-
-    float width  = image.Size.x * scale;
-    float height = image.Size.y * scale;
-
-    // convert coordinates
-    // -------------------
-    x += (double)screenRes.x / 2.0;
-    y += (double)screenRes.y / 2.0;
-    y = -y;
-
-    float vertices[6][4] = {
-        {x - width / 2, y + height / 2, 0.0f, 0.0f},
-        {x - width / 2, y - height / 2, 0.0f, 1.0f},
-        {x + width / 2, y - height / 2, 1.0f, 1.0f},
-
-        {x - width / 2, y + height / 2, 0.0f, 0.0f},
-        {x + width / 2, y - height / 2, 1.0f, 1.0f},
-        {x + width / 2, y + height / 2, 1.0f, 0.0f}
-    };
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, image.ImageID);
-    glBindBuffer(GL_ARRAY_BUFFER, imageVBO);
-    glBufferData(GL_ARRAY_BUFFER, 6 * 4 * sizeof(float), vertices, GL_STATIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-
-    glDrawArrays(GL_TRIANGLES, 0, 6);
-
-    glDeleteBuffers(1, &imageVBO);
-    glDeleteVertexArrays(1, &imageVAO);
-}
-
 void RenderCenteredImage(Shader& s, Image image, glm::vec2 pos, float scale, glm::uvec2 screenRes)
 {
     unsigned int imageVBO, imageVAO;
@@ -250,11 +203,56 @@ void RenderCenteredImage(Shader& s, Image image, glm::vec2 pos, float scale, glm
     glDeleteVertexArrays(1, &imageVAO);
 }
 
+void RenderCenteredImage(Shader& s, Image image, glm::vec2 pos, glm::vec2 scale, glm::uvec2 screenRes)
+{
+    unsigned int imageVBO, imageVAO;
+    glGenBuffers(1, &imageVBO);
+    glGenVertexArrays(1, &imageVAO);
+    glBindVertexArray(imageVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, imageVBO);
+    glBufferData(GL_ARRAY_BUFFER, 6 * 4 * sizeof(float), NULL, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), 0);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    s.use();
+    glBindVertexArray(imageVAO);
+
+    float width  = image.Size.x * scale.x;
+    float height = image.Size.y * scale.y;
+
+    // convert coordinates
+    // -------------------
+    pos += (glm::dvec2)screenRes / 2.0;
+
+    float vertices[6][4] = {
+        {pos.x - width / 2, pos.y + height / 2, 0.0f, 0.0f},
+        {pos.x - width / 2, pos.y - height / 2, 0.0f, 1.0f},
+        {pos.x + width / 2, pos.y - height / 2, 1.0f, 1.0f},
+
+        {pos.x - width / 2, pos.y + height / 2, 0.0f, 0.0f},
+        {pos.x + width / 2, pos.y - height / 2, 1.0f, 1.0f},
+        {pos.x + width / 2, pos.y + height / 2, 1.0f, 0.0f}
+    };
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, image.ImageID);
+    glBindBuffer(GL_ARRAY_BUFFER, imageVBO);
+    glBufferData(GL_ARRAY_BUFFER, 6 * 4 * sizeof(float), vertices, GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    glDeleteBuffers(1, &imageVBO);
+    glDeleteVertexArrays(1, &imageVAO);
+}
+
 struct Button 
 {
     std::function<void()> action;
     glm::vec2 position;
-    float scale;
+    glm::vec2 scale;
 
     Shader s;
     Image image;
@@ -264,17 +262,29 @@ struct Button
     {
         action   = func;
         position = pos;
+        scale    = glm::vec2(sc);
+        s        = shader;
+        image    = img;
+    }
+
+    Button(std::function<void()> func, glm::vec2 pos, glm::vec2 sc, Shader shader, Image img)
+    {
+        action   = func;
+        position = pos;
         scale    = sc;
         s        = shader;
         image    = img;
     }
 
-    void Render(glm::vec2 mouse, bool lmbPressed, bool lmbPressedLastFrame, unsigned int SCR_WIDTH, unsigned int SCR_HEIGHT)
+    void Render(glm::vec2 mouse, bool lmbPressed, bool lmbPressedLastFrame, unsigned int SCR_WIDTH, unsigned int SCR_HEIGHT, bool two=false)
     {
-        RenderCenteredImage(s, image, position, scale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
-        if (mouse.x > position.x - (image.Size.x * scale / 2) && mouse.x < position.x + (image.Size.x * scale / 2)) // check if cursor is inside the button hitbox
+        glm::vec2 scaledPosition = position * glm::vec2(SCR_WIDTH, SCR_HEIGHT);
+        glm::vec2 scaledScale    = scale    * glm::vec2(SCR_WIDTH, SCR_HEIGHT);
+
+        RenderCenteredImage(s, image, scaledPosition, scaledScale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
+        if (mouse.x > scaledPosition.x / (two + 1.0) - (image.Size.x * scaledScale.x / (2.0 * two + 2.0)) && mouse.x < scaledPosition.x / (two + 1.0) + (image.Size.x * scaledScale.x / (2.0 * two + 2.0))) // check if cursor is inside the button hitbox
         {
-            if (mouse.y > position.y - (image.Size.y * scale / 2) && mouse.y < position.y + (image.Size.y * scale / 2))
+            if (mouse.y > scaledPosition.y / (two + 1.0) - (image.Size.y * scaledScale.y / (2.0 * two + 2.0)) && mouse.y < scaledPosition.y / (two + 1.0) + (image.Size.y * scaledScale.y / (2.0 * two + 2.0)))
             {
                 if (lmbPressed && !lmbPressedLastFrame)
                     action();
@@ -287,7 +297,7 @@ struct HoverButton
 {
     std::function<void()> action;
     glm::vec2 position;
-    float scale;
+    glm::vec2 scale;
     
     Shader s;
     Image image;
@@ -301,30 +311,43 @@ struct HoverButton
     {
         action     = func;
         position   = pos;
+        scale      = glm::vec2(sc);
+        s          = shader;
+        image      = img;
+        hoverImage = himg;
+    }
+
+    HoverButton(std::function<void()> func, glm::vec2 pos, glm::vec2 sc, Shader shader, Image img, Image himg)
+    {
+        action     = func;
+        position   = pos;
         scale      = sc;
         s          = shader;
         image      = img;
         hoverImage = himg;
     }
 
-    void Render(glm::vec2 mouse, bool lmbPressed, bool lmbPressedLastFrame, unsigned int SCR_WIDTH, unsigned int SCR_HEIGHT)
+    void Render(glm::vec2 mouse, bool lmbPressed, bool lmbPressedLastFrame, unsigned int SCR_WIDTH, unsigned int SCR_HEIGHT, bool two=false)
     {
-        if (mouse.x > position.x - (image.Size.x * scale / 2) && mouse.x < position.x + (image.Size.x * scale / 2)) // check if cursor is inside the button hitbox
+        glm::vec2 scaledPosition = position * glm::vec2(SCR_WIDTH, SCR_HEIGHT);
+        glm::vec2 scaledScale    = scale    * glm::vec2(SCR_WIDTH, SCR_HEIGHT);
+
+        if (mouse.x > scaledPosition.x / (two + 1.0) - (image.Size.x * scaledScale.x / (2.0 * two + 2.0)) && mouse.x < scaledPosition.x / (two + 1.0) + (image.Size.x * scaledScale.x / (2.0 * two + 2.0))) // check if cursor is inside the button hitbox
         {
-            if (mouse.y > position.y - (image.Size.y * scale / 2) && mouse.y < position.y + (image.Size.y * scale / 2))
+            if (mouse.y > scaledPosition.y / (two + 1.0) - (image.Size.y * scaledScale.y / (2.0 * two + 2.0)) && mouse.y < scaledPosition.y / (two + 1.0) + (image.Size.y * scaledScale.y / (2.0 * two + 2.0)))
             {
-                RenderCenteredImage(s, hoverImage, position, scale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
+                RenderCenteredImage(s, hoverImage, scaledPosition, scaledScale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
                 if (lmbPressed && !lmbPressedLastFrame)
                     action();
             }
             else
             {
-                RenderCenteredImage(s, image, position, scale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
+                RenderCenteredImage(s, image, scaledPosition, scaledScale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
             }
         }
         else
         {
-            RenderCenteredImage(s, image, position, scale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
+            RenderCenteredImage(s, image, scaledPosition, scaledScale, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
         }
     }
 };
@@ -393,7 +416,7 @@ void RenderLine(glm::dvec3 pos1, glm::dvec3 pos2, const glm::mat4& view, const g
     }
 }
 
-void RenderText(Shader &s, std::string text, glm::vec2 pos, float scale, glm::vec3 color, bool centered=true, bool convert=false, glm::uvec2 screenRes=glm::uvec2(0))
+void RenderText(Shader &s, std::string text, glm::vec2 pos, glm::vec2 scale, glm::vec3 color, bool centered=true, bool convert=false, glm::uvec2 screenRes=glm::uvec2(0))
 {
     // convert coordinates
     // -------------------
@@ -425,7 +448,7 @@ void RenderText(Shader &s, std::string text, glm::vec2 pos, float scale, glm::ve
 
     std::string::const_iterator c2;
     for (c2 = text.begin(); c2 != text.end(); c2++)
-        totalWidth += Characters[*c2].Size.x * scale;
+        totalWidth += Characters[*c2].Size.x * scale.x;
 
     if (centered)
         pos.x -= totalWidth / 2;
@@ -438,11 +461,11 @@ void RenderText(Shader &s, std::string text, glm::vec2 pos, float scale, glm::ve
     {
         Character ch = Characters[*c];
 
-        float xpos = pos.x + ch.Bearing.x * scale;
-        float ypos = pos.y - (ch.Size.y - ch.Bearing.y) * scale;
+        float xpos = pos.x + ch.Bearing.x * scale.x;
+        float ypos = pos.y - (ch.Size.y - ch.Bearing.y) * scale.y;
 
-        float w = ch.Size.x * scale;
-        float h = ch.Size.y * scale + (maxHMB - (ch.Size.y - ch.Bearing.y)) * scale;
+        float w = ch.Size.x * scale.x;
+        float h = ch.Size.y * scale.y + (maxHMB - (ch.Size.y - ch.Bearing.y)) * scale.y;
 
         float s1 = ch.TexCoords[0];
         float s2 = ch.TexCoords[1];
@@ -461,7 +484,7 @@ void RenderText(Shader &s, std::string text, glm::vec2 pos, float scale, glm::ve
             for (unsigned int k = 0; k < 4; k++)
                 totalVertices.push_back(vertices[j][k]);
 
-        pos.x += (ch.Advance >> 6) * scale;
+        pos.x += (ch.Advance >> 6) * scale.x;
         i++;
     }
 
@@ -476,7 +499,7 @@ struct Text
 {
     std::string text;
     glm::vec2 pos;
-    float scale;
+    glm::vec2 scale;
     glm::vec3 color;
 
     Shader shader;
@@ -484,10 +507,8 @@ struct Text
     bool isCentered;
     bool convert;
 
-    glm::uvec2 screenResolution;
-
     Text() {}
-    Text(std::string t, glm::vec2 p, float s, glm::vec3 c, const Shader& sh, bool ic=true, bool co=false, glm::uvec2 sr=glm::uvec2(0))
+    Text(const std::string& t, glm::vec2 p, glm::vec2 s, glm::vec3 c, const Shader& sh, bool ic=true, bool co=false)
     {
         text   = t;
         pos    = p;
@@ -497,13 +518,11 @@ struct Text
 
         isCentered = ic;
         convert    = co;
-
-        screenResolution = sr;
     }
 
-    void render()
+    void render(glm::uvec2 screenResolution)
     {
-        RenderText(shader, text, pos, scale, color, isCentered, true, screenResolution);
+        RenderText(shader, text, pos * (glm::vec2)screenResolution, scale * glm::vec2(screenResolution), color, isCentered, convert, screenResolution);
     }
 };
 
@@ -563,7 +582,7 @@ public:
         updateButtons();
 
         dropdown_button.Render(mouse, lmbPressed, lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT);
-        RenderText(text_shader, button_texts[selected], glm::vec2(position.x, position.y - (70.0f * button_scale)), text_scale, glm::vec3(1.0f));
+        RenderText(text_shader, button_texts[selected], glm::vec2(position.x, position.y - (70.0f * button_scale)), glm::vec2(text_scale), glm::vec3(1.0f));
 
         if (activated)
         {
@@ -571,7 +590,7 @@ public:
             for (auto &button : buttons)
             {
                 button.Render(mouse, lmbPressed, lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT);
-                RenderText(text_shader, button_texts[i], glm::vec2(button.position.x, button.position.y - (70.0f * button_scale)), text_scale, glm::vec3(1.0f));
+                RenderText(text_shader, button_texts[i], glm::vec2(button.position.x, button.position.y - (70.0f * button_scale)), glm::vec2(text_scale), glm::vec3(1.0f));
 
                 i++;
             }
@@ -654,10 +673,10 @@ struct PImage
 {
     Image image;
     glm::vec2 position;
-    float scale;
+    glm::vec2 scale;
 
     PImage() {}
-    PImage(Image i, glm::vec2 pos, float s) {image = i; position = pos; scale = s;}
+    PImage(Image i, glm::vec2 pos, glm::vec2 s) {image = i; position = pos; scale = s;}
 };
 
 // UI scene struct
@@ -669,9 +688,21 @@ struct UIScene
     std::vector<std::vector<PImage>> images{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
     std::vector<std::vector<Text>> texts{{}, {}, {}, {}, {}, {}, {}, {}, {}, {}};
 
+    glm::uvec2* screenResolution;
+
+    // constructuors
+    // -------------
+    UIScene() {}
+    UIScene(glm::uvec2& screenRes) {screenResolution = &screenRes;}
+
     void addButton(const Button& button, unsigned int layer)
     {
         buttons[layer].push_back(button);
+    }
+
+    void addButton(const Image& image, glm::vec2 position, std::function<void()> action, unsigned int layer, const Shader& imageShader, glm::vec2 scale=glm::vec2(1.0f))
+    {
+        buttons[layer].push_back(Button(action, position, scale, imageShader, image));
     }
 
     void addHoverButton(const HoverButton& button, unsigned int layer)
@@ -679,7 +710,12 @@ struct UIScene
         hoverButtons[layer].push_back(button);
     }
 
-    void addImage(const Image& image, glm::vec2 position, unsigned int layer, float scale=1.0f)
+    void addHoverButton(const Image& image, const Image& hoverImage, glm::vec2 position, std::function<void()> action, unsigned int layer, const Shader& imageShader, glm::vec2 scale=glm::vec2(1.0f))
+    {
+        hoverButtons[layer].push_back(HoverButton(action, position, scale, imageShader, image, hoverImage));
+    }
+
+    void addImage(const Image& image, glm::vec2 position, unsigned int layer, glm::vec2 scale=glm::vec2(1.0f))
     {
         images[layer].push_back(PImage(image, position, scale));
     }
@@ -689,25 +725,25 @@ struct UIScene
         texts[layer].push_back(text);
     }
 
-    void render(glm::uvec2 screenRes, glm::vec2 mousePos, bool lmb, bool lmbLF, Shader& imageShader, const Shader& textShader)
+    void render(glm::vec2 mousePos, bool lmb, bool lmbLF, Shader& imageShader, bool two=false)
     {
         for (unsigned int layer = 0; layer < 10; layer++) // per layer
         {
             // render buttons
             for (Button button : buttons[layer])
-                button.Render(mousePos, lmb, lmbLF, screenRes.x, screenRes.y);
+                button.Render(mousePos, lmb, lmbLF, (*screenResolution).x, (*screenResolution).y, two);
 
             // render hover buttons
             for (HoverButton button : hoverButtons[layer])
-                button.Render(mousePos, lmb, lmbLF, screenRes.x, screenRes.y);
+                button.Render(mousePos, lmb, lmbLF, (*screenResolution).x, (*screenResolution).y, two);
 
             // render images
             for (PImage image : images[layer])
-                RenderCenteredImage(imageShader, image.image, image.position, image.scale, screenRes);
+                RenderCenteredImage(imageShader, image.image, image.position * (glm::vec2)*screenResolution, image.scale * (glm::vec2)*screenResolution, *screenResolution);
 
             // render texts
             for (Text text : texts[layer])
-                text.render();
+                text.render(*screenResolution);
         }
     }
 };
@@ -719,7 +755,7 @@ class UIEngine
 public:
     // public variables
     // ----------------
-    glm::uvec2 screenResolution = glm::uvec2(0);
+    glm::uvec2* screenResolution;
 
     // mouse settings
     // --------------
@@ -741,23 +777,23 @@ public:
     // constructors
     // ------------
     UIEngine() {}
-    UIEngine(glm::uvec2 screenRes, GLFWwindow*& w, const std::vector<Shader>& shs) {screenResolution = screenRes; window = w; shaders = shs;}
+    UIEngine(glm::uvec2& screenRes, GLFWwindow*& w, const std::vector<Shader>& shs) {screenResolution = &screenRes; window = w; shaders = shs;}
 
     // function to add a scene to the game's UI
     // ----------------------------------------
-    void addScene(UIScene scene, bool showCondition)
+    void addScene(UIScene scene)
     {
         scenes.push_back(scene);
     }
 
     // update the UI
     // -------------
-    void update(const std::vector<bool>& ssc)
+    void update(const std::vector<bool>& ssc, bool two=false)
     {
         // get mouse position
         // ------------------
         glfwGetCursorPos(window, &mousePosition.x, &mousePosition.y);
-        mousePosition -= (glm::dvec2)screenResolution / 2.0;
+        mousePosition -= (glm::dvec2)*screenResolution / (2.0 * (two + 1.0));
         mousePosition.y = -mousePosition.y;
 
         // get mouse button presses
@@ -773,7 +809,7 @@ public:
         // ----------------------
         for (unsigned int i = 0; i < scenes.size(); i++)
             if (showScenes[i])
-                scenes[i].render(screenResolution, mousePosition, mbcf[0], mblf[0], shaders[0], shaders[1]);
+                scenes[i].render(mousePosition, mbcf[0], mblf[0], shaders[0], two);
 
         mblf = mbcf;
     }

@@ -85,6 +85,7 @@ std::function<void(CelestialBody& player, CelestialBody& earth)> tutorialCallbac
 
 // screen resolution
 unsigned int SCR_WIDTH, SCR_HEIGHT;
+glm::uvec2 screenResolution;
 
 // last window resolution
 unsigned int WIN_WIDTH, WIN_HEIGHT;
@@ -261,11 +262,15 @@ int main(int argc, char* argv[]) {
 
         SCR_WIDTH  = MONITOR_WIDTH;
         SCR_HEIGHT = MONITOR_HEIGHT;
+
+        screenResolution = glm::uvec2(SCR_WIDTH, SCR_HEIGHT);
     }
     else if (windowModeS == "windowed")
     {
         SCR_WIDTH  = WIN_WIDTH;
         SCR_HEIGHT = WIN_HEIGHT;
+
+        screenResolution = glm::uvec2(SCR_WIDTH, SCR_HEIGHT);
     }
     else
     {
@@ -277,8 +282,10 @@ int main(int argc, char* argv[]) {
         WIN_X = WORK_AREA_X_POS;
         WIN_Y = WORK_AREA_Y_POS;
 
-        SCR_WIDTH  = WIN_WIDTH;
-        SCR_HEIGHT = WIN_HEIGHT;
+        SCR_WIDTH  = WIN_WIDTH  * 2;
+        SCR_HEIGHT = WIN_HEIGHT * 2;
+
+        screenResolution = glm::uvec2(SCR_WIDTH, SCR_HEIGHT);
     }
 
     // glfw window creation
@@ -421,6 +428,8 @@ int main(int argc, char* argv[]) {
     glDrawBuffer(GL_NONE);
     glReadBuffer(GL_NONE);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);*/
+
+    std::cout << screenResolution.x << "; " << screenResolution.y << std::endl;
 
     // initialize buffers
     // ------------------
@@ -649,18 +658,21 @@ int main(int argc, char* argv[]) {
     Image objectNavImg   = loadImage(getFilePath("Resources/resources/textures/UI/objectnav.png").c_str());
     Image apoap_periapsi = loadImage(getFilePath("Resources/resources/textures/UI/apo-per.png").c_str());
     Image mmtl           = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/mmtl_sse3.png").c_str());
-    Image start_button   = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/start_button.png").c_str());
-    Image tut_button     = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/tutorial_button.png").c_str());
-    Image options_button = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options_button.png").c_str());
-    Image quit_button    = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/quit_button.png").c_str());
-    Image start_hover    = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/start_hover.png").c_str());
-    Image options_hover  = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options_hover.png").c_str());
-    Image quit_hover     = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/quit_hover.png").c_str());
+    Image start_button   = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/start.png").c_str());
+    Image tut_button     = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/tutorial.png").c_str());
+    Image options_button = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options.png").c_str());
+    Image quit_button    = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/quit.png").c_str());
+    Image start_hover    = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/starth.png").c_str());
+    Image tutorial_hover = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/tutorialh.png").c_str());
+    Image options_hover  = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/optionsh.png").c_str());
+    Image quit_hover     = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/quith.png").c_str());
     Image options_panel  = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options_panel.png").c_str());
     Image options_close  = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options_close.png").c_str());
     Image black_overlap  = loadImage(getFilePath("Resources/resources/textures/UI/black_overlap.png").c_str());
-    Image rtg_button     = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/return_to_game.png").c_str());
-    Image rtmm_button    = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/return_to_main_menu.png").c_str());
+    Image rtg_button     = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/rtg.png").c_str());
+    Image rtg_hover      = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/rtgh.png").c_str());
+    Image rtmm_button    = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/rtmm.png").c_str());
+    Image rtmm_hover     = loadImage(getFilePath("Resources/resources/textures/UI/esc_menu/rtmmh.png").c_str());
     Image drdown_item_bg = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options/dropdown_item_bg.png").c_str());
     Image drdown_tri_dwn = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options/dropdown_triangle_down.png").c_str());
     Image drdown_tri_up  = loadImage(getFilePath("Resources/resources/textures/UI/main_menu/options/dropdown_triangle_up.png").c_str());
@@ -837,48 +849,50 @@ int main(int argc, char* argv[]) {
 
     // initialize UI engine
     // --------------------
-    UIEngine uiEngine(glm::uvec2(SCR_WIDTH, SCR_HEIGHT), window, {imageShader, textShader});
+    UIEngine uiEngine(screenResolution, window, {imageShader, textShader});
 
     // main menu scene
     // ---------------
-    UIScene mainMenuScene;
-    mainMenuScene.addImage(mmtl, glm::vec2(-(5.0 * SCR_WIDTH / 18.0), 29.0 * SCR_HEIGHT / 108.0), 0); // game title
-    mainMenuScene.addHoverButton(HoverButton([&]() {startCallback(bodies[numOfPlanets], playerSaveData);}, glm::vec2(-660.0f, -40.0f ), SCR_HEIGHT / 5400.0f, imageShader, start_button, start_hover), 0); // start button
-    mainMenuScene.addHoverButton(HoverButton([&]() {tutorialCallback(bodies[numOfPlanets], bodies[3]);},   glm::vec2(-660.0f, -120.0f), 0.2f, imageShader, tut_button, tut_button), 0);                                               // tutorial button
-    mainMenuScene.addHoverButton(HoverButton(optionsCallback,                                              glm::vec2(-660.0f, -200.0f), 0.2f, imageShader, options_button, options_hover), 0);                                        // options button
-    mainMenuScene.addHoverButton(HoverButton([window]() {quitCallback(window);},                           glm::vec2(-660.0f, -280.0f), 0.2f, imageShader, quit_button, quit_hover), 0);                                              // quit button
+    UIScene mainMenuScene(screenResolution);
+    mainMenuScene.addImage(mmtl, glm::vec2(-0.278f, 0.27f), 0, glm::vec2(0.000520833333333f, 0.000925925925926f));                                                                                                                   // game title
+    mainMenuScene.addHoverButton(start_button, start_hover,     glm::vec2(-0.34375f, -0.037f), [&]() {startCallback(bodies[numOfPlanets], playerSaveData);}, 0, imageShader, glm::vec2(0.000104166666667f, 0.000185185185185f));    // start button
+    mainMenuScene.addHoverButton(tut_button, tutorial_hover,    glm::vec2(-0.34375f, -0.111f), [&]() {tutorialCallback(bodies[numOfPlanets], bodies[3]);},   0, imageShader, glm::vec2(0.000104166666667f, 0.000185185185185f));   // tutorial button
+    mainMenuScene.addHoverButton(options_button, options_hover, glm::vec2(-0.34375f, -0.185f), optionsCallback,                                              0, imageShader, glm::vec2(0.000104166666667f, 0.000185185185185f));  // options button
+    mainMenuScene.addHoverButton(quit_button, quit_hover,       glm::vec2(-0.34375f, -0.260f), [window]() {quitCallback(window);},                           0, imageShader, glm::vec2(0.000104166666667f, 0.000185185185185f)); // quit button
 
     // options scene
     // -------------
-    UIScene optionsScene;
+    UIScene optionsScene(screenResolution);
     optionsScene.addImage(options_panel, glm::vec2(0.0f), 0);
     optionsScene.addButton(Button(optionsCloseCallback, glm::vec2(850.0f, 450.0f), 0.2f, imageShader, options_close), 1);
 
     // game scene
     // ----------
-    UIScene gameScene;
-    gameScene.addImage(game_bottom_panel, glm::vec2(0.0f), 0);
-    gameScene.addButton(Button([]() {enginesOn = !enginesOn;}, glm::vec2(210.0f, -470.0f), 1.0f, imageShader, engines_off), 1);
-    gameScene.addImage(timewarp_panel, glm::vec2(850.0f, 485.0f), 0, 0.7f);
-    gameScene.addButton(Button([]() {if (timeMultiplierIndex != 0)                                    {timeMultiplierIndex -= 1;}}, glm::vec2( 785.0f, 485.0f), 0.6f, imageShader, timewarp_left),  1);
-    gameScene.addButton(Button([]() {if (timeMultiplier != timewarpValues[timewarpValues.size() - 1]) {timeMultiplierIndex += 1;}}, glm::vec2( 915.0f, 485.0f), 0.6f, imageShader, timewarp_right), 1);
+    UIScene gameScene(screenResolution);
+    gameScene.addImage(game_bottom_panel, glm::vec2(0.0f), 0, glm::vec2(0.000520833333333f, 0.000925925925926f));
+    gameScene.addButton(Button([]() {enginesOn = !enginesOn;}, glm::vec2(0.109375f, -0.435185185185185f), glm::vec2(0.000520833333333f, 0.000925925925926f), imageShader, engines_off), 1);
+    gameScene.addImage(timewarp_panel, glm::vec2(0.442708333333333f, 0.449074074074074f), 0, glm::vec2(0.000364583333333f, 0.000648148148148f));
+    gameScene.addButton(Button([]() {if (timeMultiplierIndex != 0)                                    {timeMultiplierIndex -= 1;}}, glm::vec2(0.408854166666667f, 0.449074074074074f), glm::vec2(0.0003125f, 0.000555555555556f), imageShader, timewarp_left),  1);
+    gameScene.addButton(Button([]() {if (timeMultiplier != timewarpValues[timewarpValues.size() - 1]) {timeMultiplierIndex += 1;}}, glm::vec2(0.4765625f,         0.449074074074074f), glm::vec2(0.0003125f, 0.000555555555556f), imageShader, timewarp_right), 1);
     //gameScene.addImage(throttle_arrow, glm::vec2(0.0f), 1);
-    gameScene.addText(Text("", glm::vec2(850.0f, 475.0f), 0.5f, glm::vec3(1.0f), textShader, true, true, glm::uvec2(SCR_WIDTH, SCR_HEIGHT)), 1);
-    gameScene.addText(Text(std::to_string(round(throttle * 10.0f) / 10.0f) + "%", glm::vec2(300.0f, -495.0f), 1.0f, glm::vec3(1.0f), textShader, true, true, glm::uvec2(SCR_WIDTH, SCR_HEIGHT)), 1);
+    gameScene.addText(Text("", glm::vec2( 0.442708333333333f, 0.439814814814815f), glm::vec2(0.000260416666667f, 0.000462962962963f), glm::vec3(1.0f), textShader, true, true), 1);
+    gameScene.addText(Text("", glm::vec2( 0.15625f,          -0.458333333333333f), glm::vec2(0.000520833333333f, 0.000925925925926f), glm::vec3(1.0f), textShader, true, true), 1);
+    gameScene.addText(Text("", glm::vec2( 0.35f,             -0.458333333333333f), glm::vec2(0.000364583333333f, 0.000648148148148f), glm::vec3(1.0f), textShader, true, true), 1);
+    gameScene.addText(Text("", glm::vec2(-0.475395833333333f, 0.486111111111111f), glm::vec2(0.00015625f,        0.000277777777778f), glm::vec3(1.0f), textShader, true, true), 0);
 
     // escape menu scene
     // -----------------
-    UIScene escapeMenuScene;
+    UIScene escapeMenuScene(screenResolution);
     escapeMenuScene.addImage(black_overlap, glm::vec2(0.0f), 8);
-    escapeMenuScene.addButton(Button(rtmmCallback, glm::vec2(0.0f, -50.0f), 0.3f, imageShader, rtmm_button), 9);
-    escapeMenuScene.addButton(Button(rtgCallback,  glm::vec2(0.0f,  50.0f), 0.3f, imageShader, rtg_button),  9);
+    escapeMenuScene.addHoverButton(HoverButton(rtmmCallback, glm::vec2(0.0f, -0.046296296296296f), glm::vec2(0.00015625f, 0.000277777777778f), imageShader, rtmm_button, rtmm_hover), 9);
+    escapeMenuScene.addHoverButton(HoverButton(rtgCallback,  glm::vec2(0.0f,  0.046296296296296f), glm::vec2(0.00015625f, 0.000277777777778f), imageShader, rtg_button,  rtg_hover),  9);
 
     // add scenes to engine
     // --------------------
-    uiEngine.addScene(mainMenuScene, menuState.inMenu && !menuState.options);
-    uiEngine.addScene(optionsScene, menuState.options);
-    uiEngine.addScene(gameScene, !menuState.inMenu);
-    uiEngine.addScene(escapeMenuScene, menuState.escMenu);
+    uiEngine.addScene(mainMenuScene);
+    uiEngine.addScene(optionsScene);
+    uiEngine.addScene(gameScene);
+    uiEngine.addScene(escapeMenuScene);
 
     // initialize buttons
     // ------------------
@@ -1595,6 +1609,7 @@ int main(int argc, char* argv[]) {
                 {
                     glm::vec2 bodyScreenPos = convert3Dto2D(bodies[i].position - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT);
                     bodyScreenPos -= glm::dvec2(SCR_WIDTH, SCR_HEIGHT) / 2.0;
+                    bodyScreenPos /= glm::dvec2(SCR_WIDTH, SCR_HEIGHT);
 
                     bpPositions[i] = bodyScreenPos;
 
@@ -1604,10 +1619,10 @@ int main(int argc, char* argv[]) {
                         if (glm::length(bodyScreenPos - bpPositions[planetRelativeBody[i]]) < 10.0f)
                             continue;
 
-                    Button bp([i]() {setTransferBody(transferBody, i);}, bodyScreenPos, 0.15f, imageShader, objectNavImg);
-                    bp.Render(glm::vec2(mouseInput.mouseX - SCR_WIDTH / 2, -(mouseInput.mouseY - SCR_HEIGHT / 2)), mouseInput.lmbPressed, mouseInput.lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT);
+                    Button bp([i]() {setTransferBody(transferBody, i);}, bodyScreenPos, glm::vec2(0.000078125f, 0.000138888888889f), imageShader, objectNavImg);
+                    bp.Render(glm::vec2(mouseInput.mouseX - SCR_WIDTH / 2.0, -(mouseInput.mouseY - SCR_HEIGHT / 2.0)), mouseInput.lmbPressed, mouseInput.lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT, true);
 
-                    RenderText(textShader, bodyNames[i], glm::vec2(bodyScreenPos.x, bodyScreenPos.y + 35.0f), 0.4f, glm::vec3(1.0f), true, true, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
+                    RenderText(textShader, bodyNames[i], glm::vec2(bodyScreenPos.x, bodyScreenPos.y + 35.0f), glm::vec2(0.4f)/*glm::vec2(0.000208333333333f, 0.00037037037037f)*/, glm::vec3(1.0f), true, true, glm::uvec2(SCR_WIDTH, SCR_HEIGHT));
                 }
             }
         }
@@ -1616,7 +1631,7 @@ int main(int argc, char* argv[]) {
         // -----------
         std::string fps_s      = "FPS: " + std::to_string(fps);
         std::string throttle_s = "Throttle: " + std::format("{:.1f}", throttle) + "%";
-        std::string fuel_s     = "Fuel: " + std::format("{:.1f}", fuel / 3000000.0f * 100.0f) + "%"; // divide the left fuel by original fuel and multiply by 100 to get in percents
+        std::string fuel_s     = "Fuel: " + std::format("{:.1f}", fuel / 3e6 * 100.0f) + "%"; // divide the left fuel by original fuel and multiply by 100 to get in percents
         std::string tm_s       = "Time multiplier: " + std::to_string(timeMultiplier);
 
         textShader.use();
@@ -1626,7 +1641,7 @@ int main(int argc, char* argv[]) {
         imageShader.setFloat("transparency", 1.0f);
         if (!menuState.inMenu)
         {
-            RenderText(textShader, fps_s, glm::vec2(5.0f, SCR_HEIGHT - 15.0f), 0.3f, glm::vec3(1.0f), false);
+            //RenderText(textShader, fps_s, glm::vec2(5.0f, SCR_HEIGHT - 15.0f), 0.3f, glm::vec3(1.0f), false);
             /*RenderText(textShader, throttle_s, SCR_WIDTH/4, 10.0f, 0.5f, glm::vec3(1.0f), true);
             RenderText(textShader, fuel_s, 3*SCR_WIDTH/4, 10.0f, 0.5f, glm::vec3(1.0f), true);
             RenderText(textShader, tm_s, SCR_WIDTH / 2, SCR_HEIGHT - 15.0f, 0.3f, glm::vec3(1.0f), true);
@@ -1635,13 +1650,13 @@ int main(int argc, char* argv[]) {
 
         if (menuState.options)
         {
-            RenderText(textShader, "Window mode", glm::vec2(SCR_WIDTH / 6.4f, SCR_HEIGHT / 1.27f), SCR_HEIGHT / 2160.0f, glm::vec3(1.0f), true);
+            //RenderText(textShader, "Window mode", glm::vec2(SCR_WIDTH / 6.4f, SCR_HEIGHT / 1.27f), SCR_HEIGHT / 2160.0f, glm::vec3(1.0f), true);
 
-            D_m_o_wm.position     = glm::vec2(SCR_WIDTH / 1.28f, SCR_HEIGHT / 1.27f);
+            /*D_m_o_wm.position     = glm::vec2(SCR_WIDTH / 1.28f, SCR_HEIGHT / 1.27f);
             D_m_o_wm.button_scale = SCR_HEIGHT / 10800.0f;
             D_m_o_wm.text_scale   = SCR_HEIGHT / 2700.0f;
 
-            D_m_o_wm.render(glm::vec2(mouseInput.mouseX - SCR_WIDTH / 2, -(mouseInput.mouseY - SCR_HEIGHT / 2)), mouseInput.lmbPressed, mouseInput.lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT);
+            D_m_o_wm.render(glm::vec2(mouseInput.mouseX - SCR_WIDTH / 2, -(mouseInput.mouseY - SCR_HEIGHT / 2)), mouseInput.lmbPressed, mouseInput.lmbPressedLastFrame, SCR_WIDTH, SCR_HEIGHT);*/
         }
 
         // render apoapsis and periapsis and also transfer window
@@ -1656,14 +1671,14 @@ int main(int argc, char* argv[]) {
                     std::string apoapsiss  = std::to_string(std::round((trajectories[numOfPlanets - 1].apoapsisd  - bodies[boundBody].averageRadius)  / 100.0)  / 10.0).substr(0, std::to_string(std::round(trajectories[numOfPlanets - 1].apoapsisd   / 100.0)  / 10.0).find(".") + 2);
 
                     //RenderCenteredImage(imageShader, apoap_periapsi, a.x, a.y, 0.05f);
-                    RenderText(textShader, apoapsiss  + " km", glm::vec2(a.x, a.y + 50.0f), 0.4f, glm::vec3(1.0f), true);
+                    //RenderText(textShader, apoapsiss  + " km", glm::vec2(a.x, a.y + 50.0f), 0.4f, glm::vec3(1.0f), true);
                 }
 
                 glm::vec2 p = glm::vec2(convert3Dto2D(trajectories[numOfPlanets - 1].periapsis + bodies[boundBody].position - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT).x, convert3Dto2D(trajectories[numOfPlanets - 1].periapsis + bodies[boundBody].position - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT).y);
                 std::string periapsiss = std::to_string(std::round((trajectories[numOfPlanets - 1].periapsisd - bodies[boundBody].averageRadius)  / 100.0)  / 10.0).substr(0, std::to_string(std::round(trajectories[numOfPlanets - 1].periapsisd  / 100.0)  / 10.0).find(".") + 2);
                 
                 //RenderCenteredImage(imageShader, apoap_periapsi, p.x, p.y, 0.05f);
-                RenderText(textShader, periapsiss + " km", glm::vec2(p.x, p.y + 50.0f), 0.4f, glm::vec3(1.0f), true);
+                //RenderText(textShader, periapsiss + " km", glm::vec2(p.x, p.y + 50.0f), 0.4f, glm::vec3(1.0f), true);
 
                 glm::vec2 bp = glm::vec2(convert3Dto2D((bodies[numOfPlanets].position + transfer.burnDirection * 5.0) - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT));
                 //RenderCenteredImage(imageShader, apoap_periapsi, bp.x, bp.y, 0.05f); // burn direсtion point
@@ -1675,7 +1690,7 @@ int main(int argc, char* argv[]) {
                 {
                     glm::vec2 tw = glm::vec2(convert3Dto2D((transferWindow) - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT));
                     //RenderCenteredImage(imageShader, apoap_periapsi, tw.x, tw.y, 0.05f);
-                    RenderText(textShader, "Transfer window", glm::vec2(tw.x, tw.y + 75.0f), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, "Transfer window", glm::vec2(tw.x, tw.y + 75.0f), 0.4f, glm::vec3(1.0f));
                 }
                 else
                 {
@@ -1695,7 +1710,7 @@ int main(int argc, char* argv[]) {
                         idk = true;
 
                     glm::vec2 tw = glm::vec2(convert3Dto2D(bodies[numOfPlanets].position - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT));
-                    RenderText(textShader, std::to_string(glm::length(lastRocketVelocity + lastVelocityVector - bodies[numOfPlanets].velocity) / 1000.0) + " km/s", glm::vec2(tw.x, tw.y + 75.0f), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, std::to_string(glm::length(lastRocketVelocity + lastVelocityVector - bodies[numOfPlanets].velocity) / 1000.0) + " km/s", glm::vec2(tw.x, tw.y + 75.0f), 0.4f, glm::vec3(1.0f));
                 }
             }
 
@@ -1721,20 +1736,20 @@ int main(int argc, char* argv[]) {
                 std::string slfp = std::format("{:.1f}", velocityLeftFromPlanet) + " m/s";
                 std::string sbfp = std::format("{:.1f}", velocityBackward)       + " m/s";
 
-                if (velocityTowardsPlanet > 0.0)
-                    RenderText(textShader, svtp, glm::vec2(vtpp.x, vtpp.y), 0.4f, glm::vec3(1.0f));
+                /*if (velocityTowardsPlanet > 0.0)
+                    //RenderText(textShader, svtp, glm::vec2(vtpp.x, vtpp.y), 0.4f, glm::vec3(1.0f));
                 else if (velocityAwayFromPlanet > 0.0)
-                    RenderText(textShader, svap, glm::vec2(vapp.x, vapp.y), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, svap, glm::vec2(vapp.x, vapp.y), 0.4f, glm::vec3(1.0f));
 
                 if (velocityRight > 0.0)
-                    RenderText(textShader, srfp, glm::vec2(rfpp.x, rfpp.y), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, srfp, glm::vec2(rfpp.x, rfpp.y), 0.4f, glm::vec3(1.0f));
                 else if (velocityLeftFromPlanet > 0.0)
-                    RenderText(textShader, slfp, glm::vec2(lfpp.x, lfpp.y), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, slfp, glm::vec2(lfpp.x, lfpp.y), 0.4f, glm::vec3(1.0f));
 
                 if (velocityForward > 0.0)
-                    RenderText(textShader, sffp, glm::vec2(ffpp.x, ffpp.y), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, sffp, glm::vec2(ffpp.x, ffpp.y), 0.4f, glm::vec3(1.0f));
                 else if (velocityBackward > 0.0)
-                    RenderText(textShader, sbfp, glm::vec2(bfpp.x, bfpp.y), 0.4f, glm::vec3(1.0f));
+                    //RenderText(textShader, sbfp, glm::vec2(bfpp.x, bfpp.y), 0.4f, glm::vec3(1.0f));*/
             }
 
             // render velocity text
@@ -1742,7 +1757,7 @@ int main(int argc, char* argv[]) {
             if (!isViewSwitchHeight && camera.Zoom <= 1000.0f)
             {
                 glm::vec2 vtp = convert3Dto2D((glm::normalize(bodies[numOfPlanets].velocity - bodies[boundBody].velocity) * (2 * velocityScale + 7.5) + bodies[numOfPlanets].position) - camera.Position, view, projection, SCR_WIDTH, SCR_HEIGHT);
-                RenderText(textShader, std::to_string(mouseInput.mouseX - SCR_WIDTH / 2.0) + ", " + std::to_string(-(mouseInput.mouseY - SCR_HEIGHT / 2.0))/*std::format("{:.4f}", glm::length(bodies[numOfPlanets].velocity - bodies[boundBody].velocity) / 1000.0) + " km/s"*/, glm::vec2(vtp.x, vtp.y), 0.4f, glm::vec3(1.0f));
+                //RenderText(textShader, std::to_string(mouseInput.mouseX - SCR_WIDTH / 2.0) + ", " + std::to_string(-(mouseInput.mouseY - SCR_HEIGHT / 2.0))/*std::format("{:.4f}", glm::length(bodies[numOfPlanets].velocity - bodies[boundBody].velocity) / 1000.0) + " km/s"*/, glm::vec2(vtp.x, vtp.y), 0.4f, glm::vec3(1.0f));
             }
         }
 
@@ -1752,18 +1767,20 @@ int main(int argc, char* argv[]) {
         uiEngine.scenes[2].buttons[1][0].image = enginesOn ? engines_on : engines_off;
         uiEngine.scenes[2].texts[1][0].text    = std::to_string(timeMultiplier);
         uiEngine.scenes[2].texts[1][1].text    = std::format("{:.1f}", round(throttle * 10.0f) / 10.0f) + "%";
+        uiEngine.scenes[2].texts[1][2].text    = fuel_s + " (" + std::format("{:.0f}", fuel) + " liters)";
+        uiEngine.scenes[2].texts[0][0].text    = fps_s;
 
         // render UI
         // ---------
-        uiEngine.update({menuState.inMenu && !menuState.options, menuState.options, !menuState.inMenu, menuState.escMenu});
+        uiEngine.update({menuState.inMenu && !menuState.options, menuState.options, !menuState.inMenu, menuState.escMenu}, true);
 
         // tutorial text
         // -------------
-        if (!menuState.inMenu && gameState.inTutorial)
+        /*if (!menuState.inMenu && gameState.inTutorial)
         {
             for (unsigned int i = 0; i < tutorialTexts[tutorialSlide].size(); i++)
-                RenderText(textShader, tutorialTexts[tutorialSlide][i], glm::vec2(SCR_WIDTH / 2.0f, SCR_HEIGHT / 2.0f + SCR_HEIGHT / 3.0f - i * (SCR_HEIGHT / 25.0f)), 0.5f/*SCR_HEIGHT / 3840.0f*/, glm::vec3(1.0f), true);
-        }
+                //RenderText(textShader, tutorialTexts[tutorialSlide][i], glm::vec2(SCR_WIDTH / 2.0f, SCR_HEIGHT / 2.0f + SCR_HEIGHT / 3.0f - i * (SCR_HEIGHT / 25.0f)), 0.5f, glm::vec3(1.0f), true);
+        }*/
 
         glDisable(GL_BLEND);
         glEnable(GL_DEPTH_TEST);
@@ -1983,6 +2000,8 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height)
 
     SCR_WIDTH  = width;
     SCR_HEIGHT = height;
+
+    screenResolution = glm::uvec2(SCR_WIDTH, SCR_HEIGHT);
 
     if (!(width == MONITOR_WIDTH && height == MONITOR_HEIGHT))
     {
